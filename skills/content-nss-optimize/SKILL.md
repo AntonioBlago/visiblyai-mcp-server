@@ -47,6 +47,13 @@ research, case studies or expert quotations to raise the score. Source classific
 does not verify the author’s reputation or the cited claims. Older responses may
 omit these fields; do not claim they include E-E-A-T.
 
+`scores.term_score` null means term coverage cannot be measured, not 0; the reason is in
+`terms_unavailable_reason` (for example `too_few_usable_pages` or `all_terms_excluded`). Then skip
+term work: there is no revision round for terms. Call `update_content_query_terms` only on explicit
+user request, never to raise the NSS. After an exclusion, re-measure the baseline before comparing
+rounds. `excluded_terms` are terms of this query only; they are not `briefing.excluded_topics`
+(topics the article must not be about).
+
 For each revision:
 
 1. Record the measured NSS and inspect the returned heading, term, entity, fan-out, structure, readability, style, brand and overoptimization feedback.

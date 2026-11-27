@@ -70,12 +70,13 @@ EXPECTED_TOOLS = {
     "list_social_queue",
     "approve_social_post",
     "delete_social_post",
-    # Full content workflow (30)
+    # Full content workflow (31)
     "get_content_query",
     "create_content_query",
     "save_content_query_draft",
     "generate_article_from_query",
     "optimize_content_draft",
+    "update_content_query_terms",
     "change_article_status",
     "edit_content_article",
     "regenerate_content_article",
@@ -119,7 +120,7 @@ class TestServerRegistration:
 
     def test_tool_count(self):
         registered = _get_registered_tools()
-        assert len(registered) == 91, f"Expected 91 tools, found {len(registered)}: {registered}"
+        assert len(registered) == 92, f"Expected 92 tools, found {len(registered)}: {registered}"
 
     def test_all_tools_have_docstrings(self):
         for name, tool in mcp._tool_manager._tools.items():
