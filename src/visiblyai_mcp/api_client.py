@@ -19,6 +19,7 @@ CONTENT_WORKFLOW_PATHS = {
     "save_content_query_draft": "/tools/content/save-query-draft",
     "generate_article_from_query": "/tools/content/generate-article",
     "optimize_content_draft": "/tools/content/optimize-draft",
+    "update_content_query_terms": "/tools/content/query-excluded-terms",
     "change_article_status": "/tools/content/change-status",
     "edit_content_article": "/tools/content/edit-article",
     "regenerate_content_article": "/tools/content/regenerate-article",
@@ -455,7 +456,9 @@ class VisiblyAIClient:
                 message = f"Rate limit exceeded. Retry after {retry_after}s. Please wait and try again."
             raise APIError(message, status_code=429)
         if resp.status_code >= 500:
-            raise APIError(f"Server error ({resp.status_code})", status_code=resp.status_code)
+            # Keep a structured detail (e.g. 503 excluded_terms_unavailable) so the agent sees the code.
+            _, detail = self._parse_error_body(resp)
+            raise APIError(f"Server error ({resp.status_code})", status_code=resp.status_code, detail=detail)
         if resp.status_code >= 400:
             message, detail = self._parse_error_body(resp)
             raise APIError(message, status_code=resp.status_code, detail=detail)

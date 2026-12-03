@@ -6,6 +6,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), version
 
 ## [Unreleased]
 
+Requires visibly-app #864 to be live; not published to PyPI (nicht auf PyPI veröffentlicht). Contract karte-896 v001.
+
+### Added
+- New tool `update_content_query_terms(query_id, project_id, add, remove)`: exclude terms for one content query only (`add`) or include them again (`remove`). Requires `content:write`, 0 credits. Both lists act on the stored list (never a full replacement), up to 50 terms per list, 1 to 100 characters each, at most 200 per query (checked by the backend). The response carries `query_id`, the full sorted `excluded_terms` and `rescored`. Calling it with both lists empty returns `no_terms_given` without a request; a server without the route returns `feature_unavailable`. Also offered to the remote server through `tool_definitions()`.
+- `score_text`: `nss.scores.term_score` null now documented as "not available, not 0", with the reason in `nss.terms_unavailable_reason` (for example `too_few_usable_pages`) and the query exclusions in `scoring.excluded_terms`. The package passes these fields through unchanged. `get_content_query` documents `excluded_terms`.
+
+### Changed
+- Server errors (5xx) keep a structured `detail` from the backend, so codes such as `excluded_terms_unavailable` (503) reach the agent. The message still starts with `Server error (`.
+- Skill `content-nss-optimize`: a null `term_score` means no term round; term exclusion only on explicit user request.
+
 ## [0.19.0] - 2026-11-12
 
 Not published to PyPI yet (nicht auf PyPI veröffentlicht). Contract chatgpt-plugin v001, milestone 12 (K12.1, K12.2).

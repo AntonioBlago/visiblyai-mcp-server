@@ -3,7 +3,9 @@ from __future__ import annotations
 
 import json
 import uuid
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
+
+from pydantic import Field
 
 from ..api_client import APIError, VisiblyAIClient
 from ..config import SIGNUP_URL, get_api_key
@@ -30,7 +32,11 @@ def list_articles(project_id: int, status: str = "all", limit: int = 25, offset:
 
 def get_content_query(query_id: int, project_id: int | None = None, include_draft: bool = False,
                       draft_offset: int = 0, draft_limit: int = 12000) -> str:
-    """Read query context and optionally a bounded, paginated saved draft."""
+    """Read query context and optionally a bounded, paginated saved draft.
+
+    excluded_terms lists the terms excluded for this query only (sorted, may be []);
+    change it with update_content_query_terms. It is not briefing.excluded_topics.
+    """
     return _call("get_content_query", {"query_id": query_id, "project_id": project_id,
                                         "include_draft": include_draft, "draft_offset": draft_offset,
                                         "draft_limit": draft_limit})
@@ -86,6 +92,38 @@ def optimize_content_draft(query_id: int, kind: Literal["terms", "header_terms",
     """Return a measured, paid optimization proposal. Does not save; requires spending:execute."""
     return _call("optimize_content_draft", {"query_id": query_id, "project_id": project_id,
                                              "kind": kind, "draft_content": draft_content})
+
+
+# Same limits as the app ToolSpec (visibly-app #864): up to 50 terms per list, 1 to 100 characters each.
+QueryTerms = Annotated[
+    list[Annotated[str, Field(min_length=1, max_length=100)]],
+    Field(max_length=50, description="Terms, case-insensitive; up to 50 per call, 1 to 100 characters each."),
+]
+
+_NO_TERMS = ("No terms given. Pass at least one term in add or remove; "
+             "get_content_query shows the current excluded_terms.")
+_TERMS_ROUTE_MISSING = "Term exclusion per query is not available on the server yet."
+
+
+def update_content_query_terms(query_id: Annotated[int, Field(ge=1)], project_id: Annotated[int, Field(ge=1)],
+                               add: QueryTerms | None = None, remove: QueryTerms | None = None) -> str:
+    """Exclude terms for this query only (add) or include them again (remove). Requires content:write, 0 credits.
+
+    add and remove act on the stored list (never a full replacement); at most 200 excluded terms per
+    query. The saved draft is rescored. The project-wide brand rule excluded_term stays untouched.
+    The response holds query_id, the full sorted excluded_terms and rescored.
+    """
+    if not add and not remove:
+        return json.dumps({"error": "no_terms_given", "message": _NO_TERMS})
+    out = _call("update_content_query_terms", {"query_id": query_id, "project_id": project_id,
+                                                "add": list(add or []), "remove": list(remove or [])})
+    data = json.loads(out)
+    detail = data.get("detail") if isinstance(data, dict) else None
+    if data.get("status_code") == 404 and not (isinstance(detail, dict) and detail.get("error")):
+        # A 404 without error code is the FastAPI route-missing body: the server predates #864.
+        return json.dumps({"error": "feature_unavailable", "message": _TERMS_ROUTE_MISSING, "status_code": 404,
+                           "detail": {"error": "feature_unavailable", "message": _TERMS_ROUTE_MISSING}}, indent=2)
+    return out
 
 
 def change_article_status(article_id: int, new_status: Literal["approved", "rejected", "archived", "queued"],
@@ -278,7 +316,7 @@ def undo_optimizer_suggestion(suggestion_id: int) -> str:
 
 TOOLS = (
     get_content_query, create_content_query, save_content_query_draft,
-    generate_article_from_query, optimize_content_draft, change_article_status,
+    generate_article_from_query, optimize_content_draft, update_content_query_terms, change_article_status,
     edit_content_article, regenerate_content_article,
     list_cms_connections, create_cms_connection, test_cms_connection, delete_cms_connection,
     create_contentpilot_key, get_contentpilot_key_status, revoke_contentpilot_key,
