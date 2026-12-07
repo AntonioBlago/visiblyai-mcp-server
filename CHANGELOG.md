@@ -6,6 +6,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), version
 
 ## [Unreleased]
 
+### Development
+- New GitHub Actions workflow `tests.yml` runs `pytest -m "not integration"` on pull requests to develop, master and main (path filter, concurrency per branch, no secrets); the new optional extra `test` (pytest, pyyaml) installs the test tools, and `pyproject.toml` registers the markers `integration` (set automatically for `tests/integration/`) and `expensive` with `--strict-markers`. Contract karte-1323 v001, no version change.
+
 ## [0.19.0] - 2026-11-12
 
 Not published to PyPI yet (nicht auf PyPI veröffentlicht). Contract chatgpt-plugin v001, milestone 12 (K12.1, K12.2).
