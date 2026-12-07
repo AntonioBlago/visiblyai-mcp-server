@@ -241,6 +241,10 @@ _ENTRIES: tuple[tuple[str, ToolEntry], ...] = (
     ("restore_article_backup", _destructive("Restore Article Backup", "restores a saved article version",
                                             "it overwrites the current article text")),
     ("get_optimizer_settings", _read("Get Optimizer Settings", "reads the optimizer settings of a project")),
+    ("update_content_query_terms", _destructive("Update Query Term Exclusions",
+                                                "changes the terms excluded for one content query",
+                                                "remove takes stored exclusions out and the rescore overwrites "
+                                                "the last draft score")),
     ("update_optimizer_settings", _destructive("Update Optimizer Settings", "changes the optimizer settings",
                                                "it overwrites the current optimizer settings")),
     ("run_content_optimizer", _additive("Run Content Optimizer", "starts a paid content optimizer run")),

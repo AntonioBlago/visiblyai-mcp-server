@@ -26,7 +26,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 SERVER_PY = PACKAGE_DIR / "server.py"
 WORKFLOW_PY = PACKAGE_DIR / "tools" / "content_workflow_tools.py"
 
-EXPECTED_TOOL_COUNT = 91
+EXPECTED_TOOL_COUNT = 92
 HINTS = ("readOnlyHint", "destructiveHint", "openWorldHint")
 
 # First word of every title; also the words that do not count as "non-verb" in group checks.
@@ -232,12 +232,12 @@ def test_k9_1_single_source():
                 "x = {'destructiveHint': False}", "f(readOnlyHint=False)", "mcp.tool()(f)"):
         assert _hardcoded_hits(bad), bad
 
-    # 61 decorated tools in server.py, 30 from TOOLS, all through the table.
+    # 61 decorated tools in server.py, 31 from TOOLS, all through the table.
     tree = ast.parse(SERVER_PY.read_text(encoding="utf-8"))
     decorated = [n.name for n in ast.walk(tree) if isinstance(n, ast.FunctionDef)
                  and any(isinstance(d, ast.Name) and d.id == "_tool" for d in n.decorator_list)]
     assert len(decorated) == 61
-    assert len(content_workflow_tools.TOOLS) == 30
+    assert len(content_workflow_tools.TOOLS) == 31
     assert set(decorated) | {f.__name__ for f in content_workflow_tools.TOOLS} == set(TOOL_ANNOTATIONS)
 
     for tool in _list_tools():
@@ -331,7 +331,7 @@ def test_k9_1_definitions_match_list_tools():
     """K9.1: tool_definitions() carries title and annotations equal to list_tools()."""
     listed = {tool.name: tool for tool in _list_tools()}
     definitions = content_workflow_tools.tool_definitions()
-    assert len(definitions) == 30
+    assert len(definitions) == 31
     for definition in definitions:
         tool = listed[definition["name"]]
         assert definition["title"] == tool.title
