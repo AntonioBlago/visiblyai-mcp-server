@@ -605,6 +605,9 @@ def score_text(project_id: int, content: str, format: str = "markdown",
 
     Deterministic, nothing is stored. format: html|markdown (max 100000 chars).
     nss is null with a reason when no finished analysis is referenced.
+    nss.scores.term_score null means term coverage is not available, not 0; the reason is in
+    nss.terms_unavailable_reason (e.g. too_few_usable_pages, all_terms_excluded).
+    scoring.excluded_terms lists the terms excluded for this query (null when none apply).
     """
     return project_tools.score_text(project_id, content, format, query_id, persona_id)
 

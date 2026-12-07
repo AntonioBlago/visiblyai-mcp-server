@@ -111,7 +111,7 @@ def test_http_contract_matches_registered_stdio_tools():
 
     registered = {tool.name: tool for tool in mcp._tool_manager.list_tools()}
     definitions = tools.tool_definitions()
-    assert len(definitions) == 30
+    assert len(definitions) == 31
     for definition in definitions:
         name = definition['name']
         assert name in CONTENT_WORKFLOW_PATHS

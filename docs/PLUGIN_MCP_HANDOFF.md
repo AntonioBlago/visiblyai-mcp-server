@@ -1,5 +1,12 @@
 # Visibly Plugins und MCP: Übergabe für Agents
 
+## Karte #896 (2026-11-27)
+
+- Neues Werkzeug `update_content_query_terms` (Begriffe je Content-Query aus- oder wieder einschließen, `content:write`, 0 Credits) über `CONTENT_WORKFLOW_PATHS` auf `/tools/content/query-excluded-terms`; Schema gleich dem App-`ToolSpec` (visibly-app #864, Paket mcp 0.7.2). `score_text` reicht `term_score: null` (nicht verfügbar, nicht 0), `terms_unavailable_reason` und `scoring.excluded_terms` unverändert durch; 5xx behalten ein dict-`detail` (z. B. 503 `excluded_terms_unavailable`). Skill `content-nss-optimize` und drei Plugin-Kopien nachgezogen.
+- Geprüfter Stand: Unit-Tests `tests/test_query_terms_896.py` und `tests/test_docs_896.py` sowie die übrige Suite grün, 92 Werkzeuge im Register, 31 in `tool_definitions()`. Nicht veröffentlicht: kein Versionssprung (bleibt 0.19.0), nur `[Unreleased]`, kein PyPI-Upload, kein Plugin-Release.
+- Livegang-Probe vor Merge nach `main`: Auf Produktion liefert `get_content_query` das Feld `excluded_terms`, und `update_content_query_terms` liefert kein `feature_unavailable`.
+- Offen: erst nach Livegang von visibly-app #864. Version, PyPI, Plugin-Release, Remote-Pin in `Bikefitting_Project`, Deploy und die öffentlichen Werkzeugzahlen (README.md, PLUGINS.md, CLAUDE.md) regelt eine eigene Release-Karte.
+
 ## Paperclip-Konnektor 0.1.0 (2026-10-28)
 
 - Neues Repository `AntonioBlago/paperclip-plugin-visibly-ai` (öffentlich, MIT), Plugin-ID `visibly-ai.seo`, npm-Paket `paperclip-plugin-visibly-ai`. Elf lesende Werkzeuge über die native REST-API: list-projects, query-search-console, keywords, traffic-snapshot, competitors, backlinks, check-serp, validate-keywords, onpage-analysis, query-fanout, check-pagespeed.
