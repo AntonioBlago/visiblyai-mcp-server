@@ -48,11 +48,17 @@ does not verify the author’s reputation or the cited claims. Older responses m
 omit these fields; do not claim they include E-E-A-T.
 
 `scores.term_score` null means term coverage cannot be measured, not 0; the reason is in
-`terms_unavailable_reason` (for example `too_few_usable_pages` or `all_terms_excluded`). Then skip
-term work: there is no revision round for terms. Call `update_content_query_terms` only on explicit
-user request, never to raise the NSS. After an exclusion, re-measure the baseline before comparing
-rounds. `excluded_terms` are terms of this query only; they are not `briefing.excluded_topics`
-(topics the article must not be about).
+`terms_unavailable_reason` (`no_usable_pages`, `too_few_usable_pages`, `all_terms_excluded` or
+`no_terms`). Any non-null `terms_unavailable_reason` means: skip term work, there is no revision
+round for terms. Show the user "not measurable" with that reason, never "0", "0 points" or a
+percentage for terms, and keep showing the other scores. Call `update_content_query_terms` only on
+explicit user request, never to raise the NSS. After an exclusion, re-measure the baseline before
+comparing rounds. If it returns `rescored` false, tell the user the exclusion is saved but the
+stored score is still the old one, and call `score_text` again before any before/after comparison.
+Two lists: `excluded_terms` from `get_content_query` are terms of this query only and can be changed
+with `update_content_query_terms`; they are not `briefing.excluded_topics` (topics the article must
+not be about). `scoring.excluded_terms` from `score_text` also contains the project-wide brand rule
+`excluded_term`; `remove` does not include such a brand-rule term again.
 
 For each revision:
 
