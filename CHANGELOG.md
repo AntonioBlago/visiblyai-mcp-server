@@ -8,7 +8,19 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), version
 
 Requires visibly-app #864 to be live; not published to PyPI (nicht auf PyPI veröffentlicht). Contract karte-896 v001.
 
+Requires visibly-app content_sync to be live. Contract karte-1623 v001. Pull API, webhook and SDK are unchanged (`visibly-ai-cms-connector`, `visiblyai` and `anycms` are not affected).
+
 ### Added
+- New tools `content_sync_status(project_id)` (read-only, 0 credits: live, revision, unchecked, auto_published, duplicate and inventory counts) and `content_sync_run(project_id)` (`content:write`, 0 credits, at most 3 runs per project and hour; sets articles detected as live to published, reversible in Visibly). Both are offered to the remote server through `tool_definitions()`; the registry now holds 94 tools.
+- `target_url` on `create_content_query` and `submit_article_draft`: binds query and draft to an existing page on the project host, passed through unchanged (400 `invalid_target_url` from the backend otherwise). Responses carry `page` and `page_match`; `submit_article_draft` also `live_state` and `live_check`.
+- `list_pages(without_query=true)` lists only pages without a content query; the description names the new fields (`target_keyword`, `queries`, `articles` with `live_state`, `has_query`, `duplicate_queries`, `duplicate_articles`). The key is only sent when set.
+- 409 `duplicate_keyword` with `query_id` now carries a numbered `action_required` (read, ask the user, then resend with `retry_with` and a new idempotency key; never a second query); `submit_article_draft` adds `retry_with` with `query_id` and the revisions. The package never resends by itself.
+- `hint` on 403 and 404 of the sync tools, on 429 of `content_sync_run`, on 403 of `list_pages` and when `set_article_live_url` reports `live_check` `rate_limited`. A backend field with the same name is never overwritten.
+
+### Changed
+- `set_article_live_url` documents `page`, `page_match`, `live_state`, `status` and `live_check` (`done`, `rate_limited`, `skipped`); available in every plan, no plan restriction mentioned anymore.
+- 429 errors keep a structured `detail` (for example `content_sync_rate_limited` with `retry_after`); the message is unchanged.
+- Skill `content-nss-optimize`: new section "Existing pages, duplicates and live sync" (check before creating, `target_url`, 409 handling, live URL and sync only on request), synchronized into the three plugin copies.
 - New tool `update_content_query_terms(query_id, project_id, add, remove)`: exclude terms for one content query only (`add`) or include them again (`remove`). Requires `content:write`, 0 credits. Both lists act on the stored list (never a full replacement), up to 50 terms per list, 1 to 100 characters each, at most 200 per query (checked by the backend). The response carries `query_id`, the full sorted `excluded_terms` and `rescored`. Calling it with both lists empty returns `no_terms_given` without a request; a server without the route returns `feature_unavailable`. Also offered to the remote server through `tool_definitions()`.
 - `score_text`: `nss.scores.term_score` null now documented as "not available, not 0", with the reason in `nss.terms_unavailable_reason` (for example `too_few_usable_pages`) and the query exclusions in `scoring.excluded_terms`. The package passes these fields through unchanged. `get_content_query` documents `excluded_terms`.
 
