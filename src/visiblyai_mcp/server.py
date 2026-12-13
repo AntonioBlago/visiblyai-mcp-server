@@ -11,7 +11,10 @@ Usage:
         visiblyai -- visiblyai-mcp-server
 """
 
+from typing import Annotated
+
 from mcp.server.fastmcp import FastMCP
+from pydantic import Field
 
 from .tools import content_workflow_tools, content_write_tools, free_tools, paid_tools, project_tools
 from .tools.annotations import annotated_tool
@@ -520,9 +523,18 @@ def get_eeat_summary(project_id: int) -> str:
 
 
 @_tool
-def list_pages(project_id: int, page_type: str | None = None, search: str = "", limit: int = 50, offset: int = 0) -> str:
-    """Page inventory from the sitemap with GSC metrics and index state, paginated. Credits: 0, read-only."""
-    return project_tools.list_pages(project_id, page_type, search, limit, offset)
+def list_pages(project_id: int, page_type: str | None = None, search: str = "", limit: int = 50, offset: int = 0,
+               without_query: Annotated[bool, Field(
+                   description="true: only pages that have no content query yet (has_query false).")] = False,
+               ) -> str:
+    """Page inventory from the sitemap with GSC metrics and index state, paginated. Credits: 0, read-only.
+
+    Items carry target_keyword, queries, query_count, articles (each with live_state), article_count
+    and has_query, plus duplicate_queries and duplicate_articles. without_query=true lists only pages
+    without a content query. Empty items mean every page has a query or the inventory is not loaded
+    yet; check inventory_state with content_sync_status.
+    """
+    return project_tools.list_pages(project_id, page_type, search, limit, offset, without_query)
 
 
 @_tool
@@ -620,7 +632,12 @@ def submit_article_draft(project_id: int, title: str, content: str, keyword: str
                          format: str = "markdown",
                          idempotency_key: str | None = None, language: str = "de", country: str = "de",
                          persona_id: int | None = None, query_id: int | None = None,
-                         expected_query_revision: int | None = None, expected_article_revision: int | None = None) -> str:
+                         expected_query_revision: int | None = None, expected_article_revision: int | None = None,
+                         target_url: Annotated[str | None, Field(
+                             max_length=1000,
+                             description="Existing page on the project host this draft is for, from list_pages. "
+                                         "Checked by the server; another host gives 400 invalid_target_url.",
+                         )] = None) -> str:
     """Hand your text over to visibly as an article draft (status draft, never queued). Credits: 0.
 
     title and meta_description are REQUIRED. title is the SEO title: up to 60 characters, focus keyword
@@ -628,12 +645,17 @@ def submit_article_draft(project_id: int, title: str, content: str, keyword: str
     language of the article. An article without them cannot be approved or published.
 
     Needs an API key with the right content:write. Pass a stable idempotency_key when retrying;
-    the response echoes the key used. format: html|markdown. Without query_id a new content query
-    is created; with query_id keyword/country/language/persona and expected_query_revision must match.
+    the response echoes the key used. format: html|markdown. Without query_id a new content query is
+    created, unless one with the same keyword, language and country exists: then 409 duplicate_keyword
+    with query_id, draft_revision and article_revision; follow action_required and ask the user first.
+    With query_id keyword/country/language/persona and expected_query_revision must match.
+    target_url: existing page on the project host (otherwise 400 invalid_target_url). The response
+    carries page, page_match, live_state null (not checked yet) and live_check pending: checked by the
+    next sync or right away with set_article_live_url.
     """
     return content_write_tools.submit_article_draft(project_id, title, content, keyword, meta_description,
                                                     format, idempotency_key, language, country, persona_id, query_id,
-                                                    expected_query_revision, expected_article_revision)
+                                                    expected_query_revision, expected_article_revision, target_url)
 
 
 @_tool

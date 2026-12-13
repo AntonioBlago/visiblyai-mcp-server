@@ -51,6 +51,7 @@ _CATALOG: World = (False, "Closed world: it searches only the service's own inde
 _SENDS_CMS: World = (True, "Open world: it sends content to the user's configured CMS, an external system.")
 _SENDS_SOCIAL: World = (True, "Open world: it sends content to the user's configured social account, an external system.")
 _OWN_LIVE_URL: World = (False, "Closed world: it only reads the live URL the project set for this article.")
+_OWN_HOST: World = (False, "Closed world: it only fetches pages on the project's own host.")
 
 
 def _open(what: str) -> World:
@@ -234,8 +235,12 @@ _ENTRIES: tuple[tuple[str, ToolEntry], ...] = (
                                    "reads editor links and the CMS transfer status of an article")),
     ("pull_live_article", _read("Fetch Live Article Content",
                                 "fetches the live article for comparison without saving", _OWN_LIVE_URL)),
-    ("set_article_live_url", _destructive("Set Article Live URL", "sets or clears the live URL of an article",
-                                          "it replaces the stored URL used for CMS writeback")),
+    # One fetch of the project's own page; a live match can switch the status to published.
+    ("set_article_live_url", _destructive("Set Article Live URL",
+                                          "sets or clears the live URL of an article and fetches that one "
+                                          "project page once",
+                                          "it replaces the stored URL used for CMS writeback and can switch "
+                                          "the article status to published", _OWN_HOST)),
     ("list_article_backups", _read("List Article Backups", "lists the saved versions of an article")),
     ("get_article_backup", _read("Get Article Backup", "reads one saved version of an article")),
     ("restore_article_backup", _destructive("Restore Article Backup", "restores a saved article version",
@@ -258,6 +263,12 @@ _ENTRIES: tuple[tuple[str, ToolEntry], ...] = (
                                                  "it changes the state of the suggestion for good")),
     ("undo_optimizer_suggestion", _destructive("Undo Optimizer Suggestion", "undoes an applied suggestion",
                                                "it rewrites the article and its CMS page", _SENDS_CMS)),
+    # Content sync (karte-1623): status reads stored counts, run sets matched articles to published.
+    ("content_sync_status", _read("Get Content Sync Status", "reads the stored content sync state of a project")),
+    ("content_sync_run", _destructive("Run Content Sync",
+                                      "reads the project website and links articles to their live pages",
+                                      "it can switch matched articles to published without asking, "
+                                      "reversible in Visibly", _OWN_HOST)),
 )
 
 

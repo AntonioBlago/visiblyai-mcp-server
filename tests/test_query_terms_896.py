@@ -116,10 +116,10 @@ def test_k1_1_schema_wie_app_toolspec():
 
 def test_k1_1_registry_und_tool_definitions_gleich():
     registered = _registered()
-    assert len(registered) == 92
+    assert len(registered) == 94
     assert content_workflow_tools.update_content_query_terms in content_workflow_tools.TOOLS
     definitions = {d["name"]: d for d in content_workflow_tools.tool_definitions()}
-    assert len(definitions) == 31
+    assert len(definitions) == 33
     assert definitions[TOOL]["inputSchema"] == registered[TOOL].parameters
     assert definitions[TOOL]["title"] == "Update Query Term Exclusions"
 

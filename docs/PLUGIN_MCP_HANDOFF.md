@@ -17,6 +17,14 @@
 - Livegang-Probe vor Merge nach `main`: Auf Produktion liefert `get_content_query` das Feld `excluded_terms`, und `update_content_query_terms` liefert kein `feature_unavailable`.
 - Offen: erst nach Livegang von visibly-app #864. Version, PyPI, Plugin-Release, Remote-Pin in `Bikefitting_Project`, Deploy und die öffentlichen Werkzeugzahlen (README.md, PLUGINS.md, CLAUDE.md) regelt eine eigene Release-Karte.
 
+## Karte #1623 (2026-12-13)
+
+- Neue Werkzeuge `content_sync_status` (lesend, 0 Credits) und `content_sync_run` (`content:write`, 0 Credits, höchstens 3 Läufe je Projekt und Stunde) über `CONTENT_WORKFLOW_PATHS` auf `/tools/content/sync-status` und `/tools/content/sync-run` (beide POST mit `{project_id}`). Neue Felder: `target_url` an `create_content_query` und `submit_article_draft`, `without_query` an `list_pages` (nur gesetzt im Body), `live_state`/`live_check` an `set_article_live_url`; 409 `duplicate_keyword` mit nummeriertem `action_required` (bei `submit_article_draft` zusätzlich `retry_with`), 429 behält das dict-`detail`. Skill `content-nss-optimize` und drei Plugin-Kopien nachgezogen. Backend-Stand visibly-app 802321cad.
+- Geprüfter Stand: Unit-Tests `tests/test_content_sync_1623_m1.py`, `_m2.py`, `_m3.py` und die übrige Suite grün, 94 Werkzeuge im Register, 33 in `tool_definitions()`. Nicht veröffentlicht: kein Versionssprung (bleibt 0.19.0), nur `[Unreleased]`, kein PyPI-Upload.
+- Offen: erst nach Livegang von visibly-app content_sync. Plugin-ZIPs erst nach dem Release. Livegang-Probe `tests/integration/test_live_content_sync_1623.py` (K4.1) steht noch aus.
+- Offener Remote-Abgleich: `list_pages` und `submit_article_draft` stehen nicht in `tool_definitions()`; das Schema des Remote gegen das Register prüfen (`without_query`, `target_url`), Release-Karte.
+- Paperclip-Konnektor nicht betroffen (kein Pfad umbenannt).
+
 ## Paperclip-Konnektor 0.1.0 (2026-10-28)
 
 - Neues Repository `AntonioBlago/paperclip-plugin-visibly-ai` (öffentlich, MIT), Plugin-ID `visibly-ai.seo`, npm-Paket `paperclip-plugin-visibly-ai`. Elf lesende Werkzeuge über die native REST-API: list-projects, query-search-console, keywords, traffic-snapshot, competitors, backlinks, check-serp, validate-keywords, onpage-analysis, query-fanout, check-pagespeed.
