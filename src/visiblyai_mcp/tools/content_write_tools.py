@@ -108,11 +108,47 @@ def _add_hints(out: str, title: str | None, meta_description: str | None) -> str
     return out
 
 
+def _duplicate_keyword_steps(out: str) -> str:
+    """Turn 409 duplicate_keyword (dict detail with query_id) into a numbered next step plus retry_with.
+
+    The package never sends again by itself; a backend field action_required or retry_with stays as it is.
+    """
+    try:
+        data = json.loads(out)
+    except ValueError:
+        return out
+    detail = data.get("detail") if isinstance(data, dict) else None
+    if not (data.get("status_code") == 409 and isinstance(detail, dict)
+            and detail.get("error") == "duplicate_keyword" and detail.get("query_id") is not None):
+        return out
+    query_id, article_id = detail["query_id"], detail.get("article_id")
+    read = f"get_content_query (query_id {query_id})"
+    if article_id is not None:
+        read += f" and get_article (article_id {article_id})"
+    steps = "\n".join((
+        f"1. Read the existing draft with {read}; nothing was changed.",
+        "2. Ask the user whether to continue with this query and say that sending again replaces the text "
+        "of this draft; the old version stays in the version history.",
+        "3. Only with consent, call submit_article_draft again with the values from retry_with and a new "
+        "idempotency_key (the payload changes); never create a second query.",
+    ))
+    retry_with: dict = {"query_id": query_id}
+    if detail.get("draft_revision") is not None:
+        retry_with["expected_query_revision"] = detail["draft_revision"]
+    if detail.get("article_revision") is not None:
+        retry_with["expected_article_revision"] = detail["article_revision"]
+    for key, value in (("action_required", steps), ("retry_with", retry_with)):
+        if key not in data and key not in detail:
+            data[key] = value
+    return json.dumps(data, ensure_ascii=False)
+
+
 def submit_article_draft(project_id: int, title: str, content: str, keyword: str, meta_description: str,
                          format: str = "markdown",
                          idempotency_key: str | None = None, language: str = "de", country: str = "de",
                          persona_id: int | None = None, query_id: int | None = None,
-                         expected_query_revision: int | None = None, expected_article_revision: int | None = None) -> str:
+                         expected_query_revision: int | None = None, expected_article_revision: int | None = None,
+                         target_url: str | None = None) -> str:
     """Save text written by Claude as an article draft. No Visibly generation, 0 Visibly credits.
 
     title (SEO title, up to 60 characters, focus keyword first) and meta_description (140 to 160
@@ -124,6 +160,10 @@ def submit_article_draft(project_id: int, title: str, content: str, keyword: str
     ready query_id and its expected_query_revision for full scoring; creating a new
     analysis with create_content_query is separately paid. Never call generation,
     regeneration or paid optimization merely to save or score Claude-written text.
+
+    Without query_id a new content query is created, unless a query with the same keyword, language
+    and country exists: then 409 duplicate_keyword with query_id, draft_revision and article_revision.
+    target_url binds the draft to an existing page on the project host (otherwise 400 invalid_target_url).
     """
     if not project_id or not (title or "").strip() or not (content or "").strip() or not (keyword or "").strip():
         return _bad("project_id, title, content and keyword are required")
@@ -139,7 +179,10 @@ def submit_article_draft(project_id: int, title: str, content: str, keyword: str
                         ("expected_article_revision", expected_article_revision)):
         if value is not None:
             payload[name] = value
-    return _add_hints(surface_warnings(_with_key("submit_article_draft", payload)), title, meta_description)
+    if target_url is not None:
+        payload["target_url"] = target_url  # byte-identical; host and scheme are checked by the backend only
+    out = _duplicate_keyword_steps(_with_key("submit_article_draft", payload))
+    return _add_hints(surface_warnings(out), title, meta_description)
 
 
 def update_article(article_id: int, expected_revision: int, idempotency_key: str | None = None,

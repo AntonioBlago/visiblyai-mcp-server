@@ -30,6 +30,10 @@ _PAGE_FACTS_HINTS = {
     404: "The latest site crawl knows this URL neither as a page nor as a response. Check the exact URL "
          "(scheme, www, trailing slash) or start/refresh the site crawl in the project first.",
 }
+_PAGES_HINTS = {
+    403: "Your project role has no access to the page inventory. Look for an existing query with "
+         "list_content_queries instead.",
+}
 _FINDINGS_HINTS = {
     422: "Invalid parameter, most likely an unknown finding code. Call list_site_findings without code "
          "to list the valid codes (each item carries its code), then pass one of them.",
@@ -48,6 +52,8 @@ def _call(method: str, *args, hints: dict[int, str] | None = None, **kwargs) -> 
         out = _handle_error(e)
         if hints and isinstance(e, APIError) and e.status_code in hints:
             payload = json.loads(out)
+            if "hint" in payload or "hint" in (e.detail or {}):
+                return out  # a backend hint stays as it is
             payload["hint"] = hints[e.status_code]
             return json.dumps(payload, indent=2)
         return out
@@ -103,11 +109,13 @@ def get_eeat_summary(project_id: int) -> str:
     return _call("eeat_summary", project_id)
 
 
-def list_pages(project_id: int, page_type: str | None = None, search: str = "", limit: int = 50, offset: int = 0) -> str:
-    """List a project's crawled pages inventory, optionally filtered by type or search text."""
+def list_pages(project_id: int, page_type: str | None = None, search: str = "", limit: int = 50, offset: int = 0,
+               without_query: bool = False) -> str:
+    """List a project's crawled pages inventory, optionally filtered by type, search text or pages without query."""
     if not project_id:
         return _bad("project_id is required")
-    return _call("pages", project_id, page_type=page_type, search=search, limit=limit, offset=offset)
+    return _call("pages", project_id, page_type=page_type, search=search, limit=limit, offset=offset,
+                 without_query=without_query, hints=_PAGES_HINTS)
 
 
 def get_internal_links(project_id: int, url: str | None = None, limit: int = 20, offset: int = 0) -> str:
