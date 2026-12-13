@@ -48,11 +48,17 @@ does not verify the author’s reputation or the cited claims. Older responses m
 omit these fields; do not claim they include E-E-A-T.
 
 `scores.term_score` null means term coverage cannot be measured, not 0; the reason is in
-`terms_unavailable_reason` (for example `too_few_usable_pages` or `all_terms_excluded`). Then skip
-term work: there is no revision round for terms. Call `update_content_query_terms` only on explicit
-user request, never to raise the NSS. After an exclusion, re-measure the baseline before comparing
-rounds. `excluded_terms` are terms of this query only; they are not `briefing.excluded_topics`
-(topics the article must not be about).
+`terms_unavailable_reason` (`no_usable_pages`, `too_few_usable_pages`, `all_terms_excluded` or
+`no_terms`). Any non-null `terms_unavailable_reason` means: skip term work, there is no revision
+round for terms. Show the user "not measurable" with that reason, never "0", "0 points" or a
+percentage for terms, and keep showing the other scores. Call `update_content_query_terms` only on
+explicit user request, never to raise the NSS. After an exclusion, re-measure the baseline before
+comparing rounds. If it returns `rescored` false, tell the user the exclusion is saved but the
+stored score is still the old one, and call `score_text` again before any before/after comparison.
+Two lists: `excluded_terms` from `get_content_query` are terms of this query only and can be changed
+with `update_content_query_terms`; they are not `briefing.excluded_topics` (topics the article must
+not be about). `scoring.excluded_terms` from `score_text` also contains the project-wide brand rule
+`excluded_term`; `remove` does not include such a brand-rule term again.
 
 For each revision:
 
@@ -73,13 +79,13 @@ Stop when the requested target is reached and the editorial/link checks pass, af
 
 ## Existing pages, duplicates and live sync
 
-1. **Check before you create.** Call `list_content_queries` and `list_pages` (with `search` set to the keyword) before `create_content_query`. If a query for the keyword exists, use it. A new analysis is only for a keyword without a query; for an existing inventory page point 2 applies. Announce the cost and wait for the user's confirmation.
-2. **Existing page: send `target_url`.** Pass the URL of the inventory page (project host) as `target_url` to `create_content_query` and `submit_article_draft`. The response names `page` and `page_match` (`url`, `keyword`, `ambiguous` with `candidates`, `none`, `not_in_inventory`). Another host gives 400 `invalid_target_url`; do not retry with a different host.
-3. **409 `duplicate_keyword`** means a query with the same keyword, language and country exists. The 409 changes nothing. First read `get_content_query` (and `get_article` if an `article_id` is given) and ask the user: resending replaces the text of this draft, the old version stays in the version history. Only with agreement send again with `query_id`, `expected_query_revision` = `draft_revision` and `expected_article_revision` = `article_revision` (only if not null), as given in `retry_with`, with a new idempotency key. Never work around the 409 with a second query.
-4. **After publishing, call `set_article_live_url`** with the URL the user or the CMS named, on the project host; never guess a URL. Report `live_state`, `status` and `live_check` (`done`, `rate_limited`, `skipped`). `content_sync_run` checks the whole inventory and switches articles detected as live to published (undo in Visibly): only on request, ask first; at most three runs per project and hour. Read results with `content_sync_status`.
+1. **Check before you create.** Call `list_content_queries` and `list_pages` (with `search` set to the keyword) before `create_content_query`. If a query for the keyword exists, use it. Announce the cost and wait for confirmation.
+2. **Existing page: send `target_url`.** Pass the URL of the inventory page (project host) as `target_url` to `create_content_query` and `submit_article_draft`. The response names `page` and `page_match` (`url`, `keyword`, `ambiguous` with `candidates`, `none`, `not_in_inventory`). Another host gives 400 `invalid_target_url`.
+3. **409 `duplicate_keyword`** means a query with the same keyword, language and country exists. First read `get_content_query` (and `get_article` if an `article_id` is given) and ask the user: resending replaces the text of this draft, the old version stays in the version history. Only with agreement send again with `query_id`, `expected_query_revision` = `draft_revision` and `expected_article_revision` = `article_revision` (only if not null), as given in `retry_with`, with a new idempotency key. Never work around the 409 with a second query.
+4. **After publishing, call `set_article_live_url`** with the URL the user or the CMS named, on the project host, never guessed. Report `live_state`, `status` and `live_check`. `content_sync_run` checks the whole inventory and switches articles detected as live to published (undo in Visibly): only on request, ask first; at most three runs per project and hour. Results: `content_sync_status`.
 5. **No bulk queries.** Do not create queries for all pages from `list_pages` with `without_query`; take over single pages only on request. Report `duplicate_queries` and `duplicate_articles` and point to the merge action in Visibly; never merge or delete through the tools.
 
-Costs: `list_pages`, `list_content_queries`, `content_sync_status`, `content_sync_run`, `set_article_live_url` and `submit_article_draft` cost 0 credits; `create_content_query` costs the analysis. On 429 wait `retry_after` seconds and never repeat in a loop. If `content_sync_run` times out, do not start it again; read `content_sync_status`. Use `target_url` and `without_query` only if the tool schema lists them; otherwise tell the user this server does not offer them, never guess. If `content_sync_status` is missing from the tool list, tell the user the live sync is not available on this server and skip the step. Explain codes, `hint` and `action_required` to the user in their language (in a German conversation German with umlauts).
+Costs: `list_pages`, `list_content_queries`, `content_sync_status`, `content_sync_run`, `set_article_live_url` and `submit_article_draft` cost 0 credits; `create_content_query` costs the analysis. On 429 wait `retry_after` seconds and never repeat in a loop. If `content_sync_run` times out, do not start it again; read `content_sync_status`. Use `target_url` and `without_query` only if the tool schema lists them; otherwise tell the user this server does not offer them, never guess. If `content_sync_status` is missing from the tool list, say that live sync is not available here and skip the step. Explain codes, `hint` and `action_required` to the user in their language (in a German conversation German with umlauts).
 
 ## Website handoff, when requested
 

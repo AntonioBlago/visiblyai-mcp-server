@@ -72,8 +72,9 @@ def get_content_query(query_id: int, project_id: int | None = None, include_draf
                       draft_offset: int = 0, draft_limit: int = 12000) -> str:
     """Read query context and optionally a bounded, paginated saved draft.
 
-    excluded_terms lists the terms excluded for this query only (sorted, may be []);
-    change it with update_content_query_terms. It is not briefing.excluded_topics.
+    excluded_terms lists the terms excluded for this query only, sorted in comparison form
+    (casefold), [] when nothing is excluded; change it with update_content_query_terms.
+    It is not briefing.excluded_topics.
     """
     return _call("get_content_query", {"query_id": query_id, "project_id": project_id,
                                         "include_draft": include_draft, "draft_offset": draft_offset,
@@ -157,7 +158,8 @@ def optimize_content_draft(query_id: int, kind: Literal["terms", "header_terms",
                                              "kind": kind, "draft_content": draft_content})
 
 
-# Same limits as the app ToolSpec (visibly-app #864): up to 50 terms per list, 1 to 100 characters each.
+# Same limits as the app ToolSpec (visibly-app #1505, package mcp 0.7.2): up to 50 terms per list,
+# 1 to 100 characters each. The server trims; this package sends the terms unchanged.
 QueryTerms = Annotated[
     list[Annotated[str, Field(min_length=1, max_length=100)]],
     Field(max_length=50, description="Terms, case-insensitive; up to 50 per call, 1 to 100 characters each."),
@@ -173,8 +175,18 @@ def update_content_query_terms(query_id: Annotated[int, Field(ge=1)], project_id
     """Exclude terms for this query only (add) or include them again (remove). Requires content:write, 0 credits.
 
     add and remove act on the stored list (never a full replacement); at most 200 excluded terms per
-    query. The saved draft is rescored. The project-wide brand rule excluded_term stays untouched.
-    The response holds query_id, the full sorted excluded_terms and rescored.
+    query (more is 422 excluded_terms_limit). The server will trim each term and collapse whitespace;
+    after that a term must have 1 to 100 characters, an empty term is 422.
+    The project-wide brand rule excluded_term stays untouched.
+    The response holds query_id, excluded_terms and rescored. excluded_terms is the full stored list
+    in comparison form (casefold, e.g. "Straße" becomes "strasse"), sorted.
+    Rescoring the saved draft is best effort: rescored false means the exclusion is saved but the
+    stored score is still the old one; then call score_text with query_id and the saved draft
+    (get_content_query with include_draft) again before you tell the user any score.
+    A query of another owner or of another project than project_id is 404 not_found.
+    403 key_scope_required means the API key needs the scope content:write.
+    403 stage_disabled means the write tools are switched off on the server; do not retry the call.
+    503 excluded_terms_unavailable means the storage is not ready yet.
     """
     if not add and not remove:
         return json.dumps({"error": "no_terms_given", "message": _NO_TERMS})
@@ -183,7 +195,7 @@ def update_content_query_terms(query_id: Annotated[int, Field(ge=1)], project_id
     data = json.loads(out)
     detail = data.get("detail") if isinstance(data, dict) else None
     if data.get("status_code") == 404 and not (isinstance(detail, dict) and detail.get("error")):
-        # A 404 without error code is the FastAPI route-missing body: the server predates #864.
+        # A 404 without error code is the FastAPI route-missing body: the server predates visibly-app #1505.
         return json.dumps({"error": "feature_unavailable", "message": _TERMS_ROUTE_MISSING, "status_code": 404,
                            "detail": {"error": "feature_unavailable", "message": _TERMS_ROUTE_MISSING}}, indent=2)
     return out

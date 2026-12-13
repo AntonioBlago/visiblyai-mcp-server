@@ -212,8 +212,8 @@ def test_k1_3_fuenfzig_eintraege_gehen_durch(fake_app):
 # ---------------------------------------------------------------------------
 
 @pytest.mark.parametrize("status,detail", [
-    (403, {"error": "missing_scope", "message": "content:write required"}),
-    (404, {"error": "query_not_found", "message": "Query not found"}),
+    (403, {"error": "key_scope_required", "message": "content:write required", "scope": "content:write"}),
+    (404, {"error": "not_found", "message": "Not found"}),
     (422, {"error": "excluded_terms_limit", "message": "Too many terms", "limit": 200}),
 ])
 def test_k1_4_fehlercodes_durchgereicht(fake_app, status, detail):
@@ -324,7 +324,7 @@ def test_k1_5_score_text_docstring():
 
 def test_4xx_detail_weg_unveraendert():
     """Gegencheck: 4xx bleibt beim bisherigen Weg (Meldung aus detail)."""
-    resp = httpx.Response(404, json={"detail": {"error": "query_not_found", "message": "gone"}})
+    resp = httpx.Response(404, json={"detail": {"error": "not_found", "message": "gone"}})
     with pytest.raises(APIError) as exc:
         api_client.VisiblyAIClient(KEY)._handle_response(resp)
-    assert str(exc.value) == "query_not_found: gone" and exc.value.detail["error"] == "query_not_found"
+    assert str(exc.value) == "not_found: gone" and exc.value.detail["error"] == "not_found"

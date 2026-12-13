@@ -84,9 +84,9 @@ def test_k2_2_skill_kopien_identisch(tmp_path):
 
 def test_k2_3_handoff_ausrollsperre():
     handoff = (ROOT / "docs/PLUGIN_MCP_HANDOFF.md").read_text(encoding="utf-8")
-    first = re.search(r"^## .+$", handoff, re.M).group(0)
-    assert first == "## Karte #896 (2026-11-27)"
-    section = " ".join(_section(handoff, first).split())
+    heading = "## Karte #896 (2026-11-27)"
+    assert re.search(r"^" + re.escape(heading) + r"$", handoff, re.M)
+    section = " ".join(_section(handoff, heading).split())
     assert "Offen: erst nach Livegang von visibly-app #864" in section
     assert "92 Werkzeuge im Register" in section
     for match in re.finditer(r"veröffentlicht", section, re.I):
