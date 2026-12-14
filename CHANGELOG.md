@@ -28,6 +28,7 @@ Requires visibly-app content_sync to be live. Contract karte-1623 v001. Pull API
 
 ### Development
 - New GitHub Actions workflow `tests.yml` runs `pytest -m "not integration"` on pull requests to develop, master and main (path filter, concurrency per branch, no secrets); the new optional extra `test` (pytest, pyyaml) installs the test tools, and `pyproject.toml` registers the markers `integration` (set automatically for `tests/integration/`) and `expensive` with `--strict-markers`. Contract karte-1323 v001, no version change.
+- The `test` extra now requires `pytest>=8.2.1,<10`: pytest 8.0.0 to 8.2.0 abort collection with exit 4 (`PermissionError`) when an unreadable directory sits next to any parent directory of a test (pytest issue #12120, fixed in 8.2.1), which turned `test_k1_4_unregistered_marker_is_rejected` red. The test is hardened: it requires exit code 2 and the message `'netwrk' not found in markers configuration option`, reports return code, interpreter, pytest version and `PYTEST_*` variable names (no values) on failure, and has counterchecks (registered marker passes, config without `--strict-markers` is reported as not rejected). The old floor in the history document `docs/contracts/karte-1323_v001.md` stays unchanged on purpose. Contract karte-1624 v002, no version change.
 
 ## [0.19.0] - 2026-11-12
 
