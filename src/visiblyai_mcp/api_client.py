@@ -19,6 +19,7 @@ CONTENT_WORKFLOW_PATHS = {
     "save_content_query_draft": "/tools/content/save-query-draft",
     "generate_article_from_query": "/tools/content/generate-article",
     "optimize_content_draft": "/tools/content/optimize-draft",
+    "update_content_query_terms": "/tools/content/query-excluded-terms",
     "change_article_status": "/tools/content/change-status",
     "edit_content_article": "/tools/content/edit-article",
     "regenerate_content_article": "/tools/content/regenerate-article",
@@ -44,6 +45,8 @@ CONTENT_WORKFLOW_PATHS = {
     "approve_optimizer_suggestion": "/tools/content/optimizer/approve",
     "reject_optimizer_suggestion": "/tools/content/optimizer/reject",
     "undo_optimizer_suggestion": "/tools/content/optimizer/undo",
+    "content_sync_status": "/tools/content/sync-status",
+    "content_sync_run": "/tools/content/sync-run",
 }
 
 
@@ -293,10 +296,13 @@ class VisiblyAIClient:
         return self._post("/tools/eeat-summary", {"project_id": project_id})
 
     def pages(self, project_id: int, page_type: str | None = None, search: str = "",
-              limit: int = 50, offset: int = 0) -> dict:
+              limit: int = 50, offset: int = 0, without_query: bool = False) -> dict:
         payload: dict[str, Any] = {"project_id": project_id, "search": search, "limit": limit, "offset": offset}
         if page_type:
             payload["page_type"] = page_type
+        if without_query is True:
+            # Only when set: older servers reject unknown keys (extra="forbid").
+            payload["without_query"] = True
         return self._post("/tools/pages", payload)
 
     def internal_links(self, project_id: int, url: str | None = None, limit: int = 20, offset: int = 0) -> dict:
@@ -453,9 +459,13 @@ class VisiblyAIClient:
             retry_after = resp.headers.get("Retry-After") if hasattr(resp, "headers") else None
             if retry_after:
                 message = f"Rate limit exceeded. Retry after {retry_after}s. Please wait and try again."
-            raise APIError(message, status_code=429)
+            # Keep a structured detail (e.g. content_sync_rate_limited with retry_after) like for 5xx.
+            _, detail = self._parse_error_body(resp)
+            raise APIError(message, status_code=429, detail=detail)
         if resp.status_code >= 500:
-            raise APIError(f"Server error ({resp.status_code})", status_code=resp.status_code)
+            # Keep a structured detail (e.g. 503 excluded_terms_unavailable) so the agent sees the code.
+            _, detail = self._parse_error_body(resp)
+            raise APIError(f"Server error ({resp.status_code})", status_code=resp.status_code, detail=detail)
         if resp.status_code >= 400:
             message, detail = self._parse_error_body(resp)
             raise APIError(message, status_code=resp.status_code, detail=detail)

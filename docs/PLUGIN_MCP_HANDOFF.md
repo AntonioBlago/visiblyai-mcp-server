@@ -1,5 +1,30 @@
 # Visibly Plugins und MCP: Übergabe für Agents
 
+## Karte #1512 (2026-12-10)
+
+- Quelle: visibly-app #1505 ist in `exec/develop` gemergt (Neubau von #864, App-Paket mcp 0.7.2); die Sperre aus #896 gilt für #1505. #1505 ist in visibly-app master (bffe6f08, Release 12.12.). Vertrag `docs/contracts/karte-1512_v001.md`, Folgefassung `docs/contracts/karte-1512_v002.md` (K1.1 präzisiert, Freigabe boss ausstehend).
+- `update_content_query_terms`: Tests mit den echten Fehlercodes der App (403 `key_scope_required` mit `scope`, 403 `stage_disabled`, 403 `role_read_only`, 404 `not_found`, 422 `excluded_terms_limit`, 503 `excluded_terms_unavailable`); Docstring und damit `description` in `tool_definitions()` nennen Trim, casefold, `rescored` false mit erneutem `score_text`, `content:write` und „nicht wiederholen“ bei `stage_disabled`. `score_text` dokumentiert die vier Gründe von `terms_unavailable_reason`, `scoring.excluded_terms` als Vereinigung mit der Brand-Regel `excluded_term` und `scoring.scorer` `score_draft-nss-2026-12-09-v8`. Keine Logik geändert. Skill `content-nss-optimize` und drei Plugin-Kopien nachgezogen.
+- Hinweis: Eine 422 als Pydantic-Liste kommt mit `status_code` 422 und den Meldungen in `error` an, das Paket führt dafür kein `detail` (`_parse_error_body`); unverändert aus dem Bestand.
+- Geprüfter Teststand (2026-12-10): `timeout 300 env PYTHONPATH=src <venv>/bin/python -m pytest tests/ --ignore=tests/integration --ignore=tests/e2e -q` mit 307 passed, 1 skipped, 2 xfailed. Nicht veröffentlicht: kein Versionssprung (bleibt 0.19.0), nur `[Unreleased]`, kein PyPI-Upload, kein Plugin-Release.
+- Livegang-Probe vor Merge nach `master` (Produktion, Test-Query, die der Projektleiter vorab benennt und freigibt): `update_content_query_terms` mit `add=["probe-1512"]` liefert 200 und `data.result.excluded_terms` enthält `probe-1512`; `remove=["probe-1512"]` stellt den Ausgangsstand wieder her; `get_content_query` liefert den Schlüssel `excluded_terms`; `score_text` liefert `scoring.scorer` `score_draft-nss-2026-12-09-v8`.
+- Remote-Befund: mcp.visibly-ai.com bietet das Werkzeug am 2026-12-10 nicht an (Werkzeugliste des Visibly-AI-Connectors ohne `update_content_query_terms`). Pin und Deploy in `Bikefitting_Project` regelt die Release-Karte.
+- Offen: erst nach Livegang von visibly-app #1505. Version, PyPI, Plugin-Release, Remote-Pin, Deploy und die öffentlichen Werkzeugzahlen (README.md, PLUGINS.md, CLAUDE.md) regelt die Release-Karte.
+
+## Karte #896 (2026-11-27)
+
+- Neues Werkzeug `update_content_query_terms` (Begriffe je Content-Query aus- oder wieder einschließen, `content:write`, 0 Credits) über `CONTENT_WORKFLOW_PATHS` auf `/tools/content/query-excluded-terms`; Schema gleich dem App-`ToolSpec` (visibly-app #864, Paket mcp 0.7.2). `score_text` reicht `term_score: null` (nicht verfügbar, nicht 0), `terms_unavailable_reason` und `scoring.excluded_terms` unverändert durch; 5xx behalten ein dict-`detail` (z. B. 503 `excluded_terms_unavailable`). Skill `content-nss-optimize` und drei Plugin-Kopien nachgezogen.
+- Geprüfter Stand: Unit-Tests `tests/test_query_terms_896.py` und `tests/test_docs_896.py` sowie die übrige Suite grün, 92 Werkzeuge im Register, 31 in `tool_definitions()`. Nicht veröffentlicht: kein Versionssprung (bleibt 0.19.0), nur `[Unreleased]`, kein PyPI-Upload, kein Plugin-Release.
+- Livegang-Probe vor Merge nach `main`: Auf Produktion liefert `get_content_query` das Feld `excluded_terms`, und `update_content_query_terms` liefert kein `feature_unavailable`.
+- Offen: erst nach Livegang von visibly-app #864. Version, PyPI, Plugin-Release, Remote-Pin in `Bikefitting_Project`, Deploy und die öffentlichen Werkzeugzahlen (README.md, PLUGINS.md, CLAUDE.md) regelt eine eigene Release-Karte.
+
+## Karte #1623 (2026-12-13)
+
+- Neue Werkzeuge `content_sync_status` (lesend, 0 Credits) und `content_sync_run` (`content:write`, 0 Credits, höchstens 3 Läufe je Projekt und Stunde) über `CONTENT_WORKFLOW_PATHS` auf `/tools/content/sync-status` und `/tools/content/sync-run` (beide POST mit `{project_id}`). Neue Felder: `target_url` an `create_content_query` und `submit_article_draft`, `without_query` an `list_pages` (nur gesetzt im Body), `live_state`/`live_check` an `set_article_live_url`; 409 `duplicate_keyword` mit nummeriertem `action_required` (bei `submit_article_draft` zusätzlich `retry_with`), 429 behält das dict-`detail`. Skill `content-nss-optimize` und drei Plugin-Kopien nachgezogen. Backend-Stand visibly-app 802321cad.
+- Geprüfter Stand: Unit-Tests `tests/test_content_sync_1623_m1.py`, `_m2.py`, `_m3.py` und die übrige Suite grün, 94 Werkzeuge im Register, 33 in `tool_definitions()`. Nicht veröffentlicht: kein Versionssprung (bleibt 0.19.0), nur `[Unreleased]`, kein PyPI-Upload.
+- Offen: erst nach Livegang von visibly-app content_sync. Plugin-ZIPs erst nach dem Release. Livegang-Probe `tests/integration/test_live_content_sync_1623.py` (K4.1) steht noch aus.
+- Offener Remote-Abgleich: `list_pages` und `submit_article_draft` stehen nicht in `tool_definitions()`; das Schema des Remote gegen das Register prüfen (`without_query`, `target_url`), Release-Karte.
+- Paperclip-Konnektor nicht betroffen (kein Pfad umbenannt).
+
 ## Paperclip-Konnektor 0.1.0 (2026-10-28)
 
 - Neues Repository `AntonioBlago/paperclip-plugin-visibly-ai` (öffentlich, MIT), Plugin-ID `visibly-ai.seo`, npm-Paket `paperclip-plugin-visibly-ai`. Elf lesende Werkzeuge über die native REST-API: list-projects, query-search-console, keywords, traffic-snapshot, competitors, backlinks, check-serp, validate-keywords, onpage-analysis, query-fanout, check-pagespeed.

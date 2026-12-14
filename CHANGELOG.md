@@ -6,6 +6,29 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), version
 
 ## [Unreleased]
 
+Source: visibly-app #1505 (rebuild of #864, app package mcp 0.7.2), merged in the app develop branch; requires #1505 to be live in production; not published to PyPI (nicht auf PyPI veröffentlicht). Contracts karte-896 v001 and karte-1512 v001.
+
+Requires visibly-app content_sync to be live. Contract karte-1623 v001. Pull API, webhook and SDK are unchanged (`visibly-ai-cms-connector`, `visiblyai` and `anycms` are not affected).
+
+### Added
+- New tools `content_sync_status(project_id)` (read-only, 0 credits: live, revision, unchecked, auto_published, duplicate and inventory counts) and `content_sync_run(project_id)` (`content:write`, 0 credits, at most 3 runs per project and hour; sets articles detected as live to published, reversible in Visibly). Both are offered to the remote server through `tool_definitions()`; the registry now holds 94 tools.
+- `target_url` on `create_content_query` and `submit_article_draft`: binds query and draft to an existing page on the project host, passed through unchanged (400 `invalid_target_url` from the backend otherwise). Responses carry `page` and `page_match`; `submit_article_draft` also `live_state` and `live_check`.
+- `list_pages(without_query=true)` lists only pages without a content query; the description names the new fields (`target_keyword`, `queries`, `articles` with `live_state`, `has_query`, `duplicate_queries`, `duplicate_articles`). The key is only sent when set.
+- 409 `duplicate_keyword` with `query_id` now carries a numbered `action_required` (read, ask the user, then resend with `retry_with` and a new idempotency key; never a second query); `submit_article_draft` adds `retry_with` with `query_id` and the revisions. The package never resends by itself.
+- `hint` on 403 and 404 of the sync tools, on 429 of `content_sync_run`, on 403 of `list_pages` and when `set_article_live_url` reports `live_check` `rate_limited`. A backend field with the same name is never overwritten.
+- New: `update_content_query_terms` (exclude terms for one query only, or include them again). Signature `update_content_query_terms(query_id, project_id, add, remove)`, requires `content:write`, 0 credits. Both lists act on the stored list (never a full replacement), up to 50 terms per list, 1 to 100 characters each after the server trims and collapses whitespace (an empty term is 422), at most 200 per query (422 `excluded_terms_limit`). The response carries `query_id`, the full stored `excluded_terms` (casefold, sorted) and `rescored`; `rescored: false` means the exclusion is saved but the stored score is still the old one, so the agent calls `score_text` again. Errors pass through with code and detail: 403 `key_scope_required` (key without `content:write`), 403 `stage_disabled` (write tools off, do not retry), 403 `role_read_only`, 404 `not_found` (other owner or other project than `project_id`), 503 `excluded_terms_unavailable`. Calling it with both lists empty returns `no_terms_given` without a request; a server without the route returns `feature_unavailable`. Also offered to the remote server through `tool_definitions()`.
+- `score_text` reports `scoring.excluded_terms` and `nss.terms_unavailable_reason`; `term_score` is null without terms ("not available, not 0"). The reasons are `no_usable_pages`, `too_few_usable_pages`, `all_terms_excluded` and `no_terms`, otherwise null. `scoring.excluded_terms` is the sorted union of this query's exclusions and the project's brand rule `excluded_term` ([] without exclusions, null only without NSS); `scoring.scorer` is `score_draft-nss-2026-12-09-v8`. The package passes these fields through unchanged. `get_content_query` documents `excluded_terms` (this query only, casefold, sorted, [] when empty).
+
+### Changed
+- `set_article_live_url` documents `page`, `page_match`, `live_state`, `status` and `live_check` (`done`, `rate_limited`, `skipped`); available in every plan, no plan restriction mentioned anymore.
+- 429 errors keep a structured `detail` (for example `content_sync_rate_limited` with `retry_after`); the message is unchanged.
+- Skill `content-nss-optimize`: new section "Existing pages, duplicates and live sync" (check before creating, `target_url`, 409 handling, live URL and sync only on request), synchronized into the three plugin copies.
+- Server errors (5xx) keep a structured `detail` from the backend, so codes such as `excluded_terms_unavailable` (503) reach the agent. The message still starts with `Server error (`.
+- Skill `content-nss-optimize`: a null `term_score` means no term round; term exclusion only on explicit user request. It now separates the query list (`get_content_query`, changeable with `update_content_query_terms`) from the scoring list (`score_text`, which also holds the brand rule `excluded_term`), shows a null `term_score` as "not measurable" and re-scores after `rescored: false`.
+
+### Development
+- New GitHub Actions workflow `tests.yml` runs `pytest -m "not integration"` on pull requests to develop, master and main (path filter, concurrency per branch, no secrets); the new optional extra `test` (pytest, pyyaml) installs the test tools, and `pyproject.toml` registers the markers `integration` (set automatically for `tests/integration/`) and `expensive` with `--strict-markers`. Contract karte-1323 v001, no version change.
+
 ## [0.19.0] - 2026-11-12
 
 Not published to PyPI yet (nicht auf PyPI veröffentlicht). Contract chatgpt-plugin v001, milestone 12 (K12.1, K12.2).

@@ -1,0 +1,34 @@
+name: Tests
+
+on:
+  pull_request:
+    branches: [develop, master, main]
+    paths:
+      - '**/*.py'
+      - 'src/**'
+      - 'tests/**'
+      - 'pyproject.toml'
+      - 'requirements*.txt'
+      - 'CHANGELOG.md'
+      - '.github/workflows/tests.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install package with test extra
+        run: pip install -e ".[test]"
+      - name: Run unit tests (integration tests deselected)
+        run: pytest -m "not integration" -rs
