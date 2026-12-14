@@ -191,33 +191,144 @@ def test_k1_3_concurrency_per_branch():
 
 # --- K1.4 -------------------------------------------------------------------
 
-def test_k1_4_manifest_test_extra():
-    """K1.4: test extra and markers in pyproject.toml; runtime deps unchanged."""
-    tomllib = pytest.importorskip("tomllib")
-    data = tomllib.loads(PYPROJECT.read_text(encoding="utf-8"))
-    project = data["project"]
-    assert project["optional-dependencies"]["test"] == ["pytest>=8,<10", "pyyaml>=6,<7"]
-    assert project["dependencies"] == ["mcp[cli]>=1.10.0,<2.0.0", "httpx>=0.25.0"]
-    for dep in project["dependencies"]:
-        assert not dep.lower().startswith(("pytest", "pyyaml")), dep
-    ini = data["tool"]["pytest"]["ini_options"]
-    assert "--strict-markers" in ini["addopts"]
-    names = {m.split(":", 1)[0].strip() for m in ini["markers"]}
-    assert {"integration", "expensive"} <= names
+# pytest 8.0.0 to 8.2.0 abort collection with exit 4 next to unreadable
+# directories (pytest issue #12120, fixed in 8.2.1); contract karte-1624.
+TEST_EXTRA = ["pytest>=8.2.1,<10", "pyyaml>=6,<7"]
+RUNTIME_DEPS = ["mcp[cli]>=1.10.0,<2.0.0", "httpx>=0.25.0"]
+STRICT_MARKER_REJECT_RC = 2
+
+
+def _manifest_problems(path):
+    """Return deviations of the test extra, runtime deps and markers (empty list = ok)."""
+    import tomllib
+
+    data = tomllib.loads(Path(path).read_text(encoding="utf-8"))
+    project = data.get("project") or {}
+    problems = []
+    extra = (project.get("optional-dependencies") or {}).get("test")
+    if extra != TEST_EXTRA:
+        problems.append(f"test extra: {extra!r} != {TEST_EXTRA!r} (pytest floor 8.2.1)")
+    deps = project.get("dependencies")
+    if deps != RUNTIME_DEPS:
+        problems.append(f"dependencies: {deps!r}")
+    for dep in deps or []:
+        if dep.lower().startswith(("pytest", "pyyaml")):
+            problems.append(f"test tool in runtime dependencies: {dep}")
+    ini = ((data.get("tool") or {}).get("pytest") or {}).get("ini_options") or {}
+    if "--strict-markers" not in str(ini.get("addopts", "")):
+        problems.append("addopts without --strict-markers")
+    names = {m.split(":", 1)[0].strip() for m in ini.get("markers") or []}
+    if not {"integration", "expensive"} <= names:
+        problems.append(f"markers: {sorted(names)!r}")
+    return problems
+
+
+def test_k1_4_manifest_test_extra(tmp_path):
+    """K2.3 (karte-1624): test extra pins pytest>=8.2.1,<10; runtime deps and markers unchanged.
+
+    Originally K1.4 (karte-1323).
+    """
+    pytest.importorskip("tomllib")
+    assert _manifest_problems(PYPROJECT) == []
+    assert '"pytest>=8.2.1,<10"' in PYPROJECT.read_text(encoding="utf-8")
+    # Negative 3: the old floor on a copy is reported and names pytest.
+    old = tmp_path / "pyproject.toml"
+    old.write_text(PYPROJECT.read_text(encoding="utf-8").replace(
+        '"pytest>=8.2.1,<10"', '"pytest>=8,<10"'), encoding="utf-8")
+    problems = _manifest_problems(old)
+    assert problems and any("pytest" in p for p in problems), problems
+
+
+def _probe_source(marker):
+    return f"import pytest\n\n@pytest.mark.{marker}\ndef test_x():\n    pass\n"
+
+
+def _run_marker_probe(tmp_path, marker, config=PYPROJECT, extra_args=()):
+    """Run an inner pytest on a probe carrying ``marker``; return (returncode, output)."""
+    probe = tmp_path / "test_probe_marker.py"
+    probe.write_text(_probe_source(marker), encoding="utf-8")
+    result = subprocess.run(
+        [sys.executable, "-m", "pytest", str(probe), "-q", "-p", "no:cacheprovider",
+         "-c", str(config), "--rootdir", str(REPO_ROOT), *extra_args],
+        capture_output=True, text=True, timeout=120, cwd=REPO_ROOT,
+    )
+    return result.returncode, result.stdout + result.stderr
+
+
+def _rejection_problem(returncode, output, marker="netwrk"):
+    """Return None if the inner pytest rejected ``marker`` via --strict-markers.
+
+    Otherwise a diagnostic: return code, interpreter, pytest version, names (never
+    values) of set PYTEST_* variables and the last 40 lines of the inner output.
+    """
+    expected = f"'{marker}' not found in `markers` configuration option"
+    if returncode == STRICT_MARKER_REJECT_RC and expected in output:
+        return None
+    pytest_env = sorted(k for k in os.environ if k.startswith("PYTEST_"))
+    tail = "\n".join(output.splitlines()[-40:])
+    return (
+        f"unregistered marker {marker!r} nicht abgelehnt: Rückgabewert {returncode} "
+        f"(expected {STRICT_MARKER_REJECT_RC} and {expected!r})\n"
+        f"sys.executable={sys.executable}\npytest.__version__={pytest.__version__}\n"
+        f"PYTEST_* set: {pytest_env}\n--- last 40 lines of inner output ---\n{tail}"
+    )
 
 
 def test_k1_4_unregistered_marker_is_rejected(tmp_path):
-    """K1.4: --strict-markers turns an unregistered marker into a collection error."""
-    probe = tmp_path / "test_probe_marker.py"
-    probe.write_text("import pytest\n\n@pytest.mark.netwrk\ndef test_x():\n    pass\n",
-                     encoding="utf-8")
-    result = subprocess.run(
-        [sys.executable, "-m", "pytest", str(probe), "-q", "-p", "no:cacheprovider",
-         "-c", str(PYPROJECT), "--rootdir", str(REPO_ROOT)],
-        capture_output=True, text=True, timeout=120, cwd=REPO_ROOT,
-    )
-    assert result.returncode != 0
-    assert "netwrk" in result.stdout + result.stderr
+    """K2.1 (karte-1624): --strict-markers rejects an unregistered marker (exit 2, marker message).
+
+    Originally K1.4 (karte-1323): an unregistered marker does not pass.
+    """
+    returncode, output = _run_marker_probe(tmp_path, "netwrk")
+    problem = _rejection_problem(returncode, output)
+    assert problem is None, problem
+
+
+def test_k1_4_probe_counterchecks(tmp_path, monkeypatch):
+    """K2.2 (karte-1624): the detector is neither always green nor always red."""
+    # (a) A registered marker passes.
+    (tmp_path / "a").mkdir()
+    returncode, output = _run_marker_probe(tmp_path / "a", "integration")
+    assert returncode == 0 and "1 passed" in output, output
+    # (b) Without --strict-markers the unregistered marker passes and is reported.
+    loose = tmp_path / "loose"
+    loose.mkdir()
+    config = loose / "pyproject.toml"
+    text = PYPROJECT.read_text(encoding="utf-8")
+    assert 'addopts = "--strict-markers"\n' in text
+    config.write_text(text.replace('addopts = "--strict-markers"\n', ""), encoding="utf-8")
+    (tmp_path / "b").mkdir()
+    returncode, output = _run_marker_probe(tmp_path / "b", "netwrk", config=config)
+    assert returncode == 0, output
+    problem = _rejection_problem(returncode, output)
+    assert problem and "nicht abgelehnt" in problem and "Rückgabewert 0" in problem, problem
+    # K2.1 negative cases: other failures are not counted as rejection.
+    monkeypatch.setenv("VISIBLYAI_API_KEY", "probe-secret-1624")
+    monkeypatch.setenv("PYTEST_PROBE_1624", "probe-secret-1624")
+    marker_msg = "'netwrk' not found in `markers` configuration option"
+    cases = [
+        (1, "/usr/bin/python: No module named pytest"),
+        (4, "PermissionError: [Errno 13] Permission denied: '/x/blocked/__init__.py'"),
+        (4, "ERROR: usage: pytest [options]"),
+        (1, "Traceback:\n    @pytest.mark.netwrk\nE   AssertionError"),
+        (2, "ERROR collecting test_probe_marker.py\nImportError: netwrk"),
+        (1, marker_msg),
+    ]
+    for rc, out in cases:
+        problem = _rejection_problem(rc, out)
+        assert problem and f"Rückgabewert {rc}" in problem, (rc, out)
+        assert "probe-secret-1624" not in problem
+        assert "PYTEST_PROBE_1624" in problem
+    assert _rejection_problem(2, f"ERROR: {marker_msg}") is None
+
+
+def test_k1_4_changelog_floor_entry():
+    """K2.5 (karte-1624): the Unreleased section of CHANGELOG.md names the pytest>=8.2.1 floor."""
+    text = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    start = text.index("## [Unreleased]")
+    end = text.find("\n## [", start + 1)
+    section = text[start:end if end != -1 else None]
+    assert "pytest>=8.2.1" in section
 
 
 # --- K1.5 -------------------------------------------------------------------
