@@ -551,7 +551,7 @@ def get_site_health(project_id: int) -> str:
 
 @_tool
 def get_page_facts(project_id: int, url: str) -> str:
-    """Crawl facts, HTTP response and findings for one URL (max 1024 chars) from the latest stored site crawl. Data: url, crawled_at, facts, response, findings. Error 404 page_not_in_graph: the crawl does not know the URL. Credits: 0, read-only."""
+    """Crawl facts, HTTP response and findings for one URL (max 1024 chars) from the latest stored site crawl. Data: url, crawled_at, facts, response, findings. No crawl or URL not in it: depending on the server version, data has found=false with reason (no_crawl, not_in_crawl) and next_step, or error 404 page_not_in_graph. Error 404 also: project missing or not accessible. Credits: 0, read-only."""
     return project_tools.get_page_facts(project_id, url)
 
 

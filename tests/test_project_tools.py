@@ -139,15 +139,15 @@ def test_stored_crawl_metadata_order_passes_through():
 
 
 def test_page_facts_404_and_findings_422_get_a_hint():
-    for fn, method, args, status, word in (
-        (project_tools.get_page_facts, "page_facts", (5, "https://a.de/x"), 404, "crawl"),
-        (project_tools.list_site_findings, "site_findings", (5, "nope.code"), 422, "code"),
+    for fn, method, args, status, words in (
+        (project_tools.get_page_facts, "page_facts", (5, "https://a.de/x"), 404, ("project_id", "crawl")),
+        (project_tools.list_site_findings, "site_findings", (5, "nope.code"), 422, ("code",)),
     ):
         client = MagicMock()
         getattr(client, method).side_effect = APIError("boom", status_code=status)
         with patch("visiblyai_mcp.tools.project_tools._require_key", return_value=client):
             out = json.loads(fn(*args))
-        assert out["status_code"] == status and word in out["hint"]
+        assert out["status_code"] == status and all(w in out["hint"] for w in words)
 
 
 def test_other_errors_get_no_hint():
