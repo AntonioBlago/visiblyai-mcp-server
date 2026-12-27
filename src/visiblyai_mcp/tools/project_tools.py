@@ -27,8 +27,8 @@ def _require_key() -> VisiblyAIClient:
 
 
 _PAGE_FACTS_HINTS = {
-    404: "The latest site crawl knows this URL neither as a page nor as a response. Check the exact URL "
-         "(scheme, www, trailing slash) or start/refresh the site crawl in the project first.",
+    404: "The project is missing or not accessible, or the latest site crawl does not know this URL. Check "
+         "project_id and the exact URL (scheme, www, trailing slash), else start a site crawl in the project.",
 }
 _PAGES_HINTS = {
     403: "Your project role has no access to the page inventory. Look for an existing query with "
@@ -133,7 +133,7 @@ def get_site_health(project_id: int) -> str:
 
 
 def get_page_facts(project_id: int, url: str) -> str:
-    """Facts, HTTP response and findings for one URL from the latest stored site crawl (data carries crawled_at). 404 means the crawl does not know the URL. Credits: 0, read-only."""
+    """Facts, HTTP response and findings for one URL from the latest stored site crawl (data carries crawled_at). URL not in the crawl: found=false with reason and next_step, or 404 on older server versions. 404 also: project missing or not accessible. Credits: 0, read-only."""
     if not project_id:
         return _bad("project_id is required")
     url = (url or "").strip()
