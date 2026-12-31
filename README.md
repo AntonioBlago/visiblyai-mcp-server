@@ -242,6 +242,12 @@ Without `PYTHONPATH=src`, `python -m pytest` can resolve `visiblyai_mcp` against
 installed package version instead of the local `src/` checkout, so tests run against
 the wrong code. `--ignore=tests/integration` skips the tests that need a live API key.
 
+## Work with me
+
+I am a freelance SEO consultant working on visibility in Google and AI search.
+
+[SEO freelancer](https://www.antonioblago.com/freelancer/seo)
+
 ## License
 
 MIT
